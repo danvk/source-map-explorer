@@ -105,23 +105,30 @@ export function makeMergedTreeDataMap(treeData: WebTreeData[]): WebTreeData {
 
 type TreeNodesMap = { [source: string]: string[] };
 
-function getNodePath(parts: string[], depthIndex: number): string {
-  return parts.slice(0, depthIndex + 1).join('/');
+function joinFilenameParts(parts: string[]): string {
+  return parts.reduce((filename, part, index) => {
+    const separator = index > 0 && !parts[index - 1].endsWith('/') ? '/' : '';
+    return filename + separator + part;
+  }, '');
 }
 
-const WEBPACK_FILENAME_PREFIX = 'webpack:///';
-const WEBPACK_FILENAME_PREFIX_LENGTH = WEBPACK_FILENAME_PREFIX.length;
+function getNodePath(parts: string[], depthIndex: number): string {
+  return joinFilenameParts(parts.slice(0, depthIndex + 1));
+}
+
+const WEBPACK_FILENAME_PREFIX = /webpack:\/{2,3}/;
 const PATH_SEPARATOR_REGEX = /[\\/]/;
 
 function splitFilename(file: string): string[] {
-  const webpackPrefixIndex = file.indexOf(WEBPACK_FILENAME_PREFIX);
+  const webpackPrefix = WEBPACK_FILENAME_PREFIX.exec(file);
 
-  // Treat webpack file prefix as a filename part
-  if (webpackPrefixIndex !== -1) {
+  // Treat both webpack:// and webpack:/// as a single filename part.
+  if (webpackPrefix) {
+    const [prefix] = webpackPrefix;
     return [
-      ...file.substring(0, webpackPrefixIndex).split('/'),
-      WEBPACK_FILENAME_PREFIX,
-      ...file.substring(webpackPrefixIndex + WEBPACK_FILENAME_PREFIX_LENGTH).split('/'),
+      ...file.slice(0, webpackPrefix.index).split(PATH_SEPARATOR_REGEX),
+      prefix,
+      ...file.slice(webpackPrefix.index + prefix.length).split(PATH_SEPARATOR_REGEX),
     ].filter(Boolean);
   }
 
@@ -154,7 +161,7 @@ function getTreeNodesMap(fileDataMap: FileDataMap): TreeNodesMap {
 
         if (!hasSameRootPaths) {
           // Collapse non-contributing path parts
-          return [[...parts.slice(0, depthIndex), parts.slice(depthIndex).join('/')], file];
+          return [[...parts.slice(0, depthIndex), joinFilenameParts(parts.slice(depthIndex))], file];
         }
       }
 
