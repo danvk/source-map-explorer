@@ -1,3 +1,4 @@
+import { strict as assert } from 'assert';
 import snapshot from '@smpx/snap-shot-it';
 
 import { getWebTreeMapData, makeMergedTreeDataMap, WebTreeData } from '../../src/lib/html';
@@ -81,6 +82,23 @@ describe('html', () => {
       };
 
       snapshot(getWebTreeMapData(fileDataMap));
+    });
+
+    it('preserves webpack:// in shared and collapsed CSS source paths', () => {
+      const files: FileDataMap = {
+        'webpack://src/components/Header.css': { size: 2 },
+        'webpack://src/index.css': { size: 3 },
+      };
+
+      const shared = getWebTreeMapData(files).children?.[0];
+      assert.equal(shared?.name, 'webpack://');
+      assert.equal(shared?.children?.[0].name, 'src');
+      assert.equal(shared?.data.$area, 5);
+
+      const collapsed = getWebTreeMapData({
+        'webpack://src/index.css': files['webpack://src/index.css'],
+      });
+      assert.equal(collapsed.children?.[0].name, 'webpack://src/index.css');
     });
 
     it('should not create node for zero size files', () => {
